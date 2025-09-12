@@ -39,6 +39,7 @@ const MAX_FIRE_ENGINE_RESULTS = 500;
 
 interface MapResult {
   success: boolean;
+  id: string;
   job_id: string;
   time_taken: number;
   mapResults: MapDocument[];
@@ -99,6 +100,7 @@ async function getMapResults({
   flags,
   useIndex = true,
   location,
+  id,
 }: {
   url: string;
   search?: string;
@@ -115,8 +117,8 @@ async function getMapResults({
   flags: TeamFlags;
   useIndex?: boolean;
   location?: ScrapeOptions["location"];
+  id: string;
 }): Promise<MapResult> {
-  const id = uuidv4();
   let mapResults: MapDocument[] = [];
   const zeroDataRetention = flags?.forceZDR ?? false;
 
@@ -343,6 +345,7 @@ async function getMapResults({
   return {
     success: true,
     mapResults,
+    id,
     job_id: id,
     time_taken: (new Date().getTime() - Date.now()) / 1000,
   };
@@ -352,6 +355,7 @@ export async function mapController(
   req: RequestWithAuth<{}, MapResponse, MapRequest>,
   res: Response<MapResponse>,
 ) {
+  const jobId = uuidv4();
   const originalRequest = req.body;
   req.body = mapRequestSchema.parse(req.body);
 
@@ -360,6 +364,7 @@ export async function mapController(
     return res.status(403).json({
       success: false,
       error: permissions.error,
+      id: jobId,
     });
   }
 
@@ -367,6 +372,7 @@ export async function mapController(
     request: req.body,
     originalRequest,
     teamId: req.auth.team_id,
+    jobId,
   });
 
   let result: Awaited<ReturnType<typeof getMapResults>>;
@@ -374,6 +380,7 @@ export async function mapController(
   try {
     result = (await Promise.race([
       getMapResults({
+        id: jobId,
         url: req.body.url,
         search: req.body.search,
         limit: req.body.limit,
@@ -408,6 +415,7 @@ export async function mapController(
         success: false,
         code: error.code,
         error: error.message,
+        id: jobId,
       });
     } else {
       throw error;
@@ -448,6 +456,7 @@ export async function mapController(
 
   const response = {
     success: true as const,
+    id: result.id,
     links: result.mapResults,
   };
 
