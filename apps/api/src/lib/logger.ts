@@ -1,7 +1,5 @@
+import "dotenv/config";
 import * as winston from "winston";
-
-import { configDotenv } from "dotenv";
-configDotenv();
 
 const logFormat = winston.format.printf(
   info =>
